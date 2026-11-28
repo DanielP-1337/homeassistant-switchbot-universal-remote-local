@@ -36,3 +36,10 @@ Notiere die Namen `SwitchBot_XXXX Keyboard` und `SwitchBot_XXXX Consumer Control
 ## 5. Multi-Modus-Steuerung
 1. Dropdown-Helfer `input_select.fernbedienung_modus` anlegen.
 2. Beispiel-Automation aus `automations/switchbot_remote.yaml` importieren und Entitaeten anpassen.
+
+## 6. Zustandsabhaengige Steuerung (Beispiel: Speidel Braumeister)
+Fuer Geraete mit kontextabhaengigen Display-Tasten (wie den Speidel Braumeister ueber `braumeister_menu.navigate`) wertet die Automation zusaetzlich das Attribut `display_state_code` des Schritt-Sensors aus und ordnet die 4 Navigationstasten (Zurueck, Runter, Hoch, OK) je nach aktueller Menueseite dynamisch zu.
+
+- Siehe Vorlage: `automations/braumeister_remote_example.yaml`
+- Voraussetzungen fuer die Braumeister-Steuerung: frische Telemetriedaten, ausgeschaltete Aktoren (Pumpe/Heizung) sowie Administrator-Kontext bei manueller Aktor-Steuerung (`braumeister_menu.set_actuator`).
+
