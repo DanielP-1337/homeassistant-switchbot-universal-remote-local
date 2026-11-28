@@ -1,0 +1,57 @@
+alias: SwitchBot Universal Fernbedienung (Multi-Modus)
+description: Steuert Smart-Home-Bereiche lokal ueber die 4 Display-Tasten
+mode: parallel
+triggers:
+  - trigger: event
+    event_type: keyboard_remote_command_received
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.device_name.startswith('SwitchBot_XXXX') }}"
+actions:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 168 }}"
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.fernbedienung_modus
+            data:
+              option: Fire TV
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 164 }}"
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.fernbedienung_modus
+            data:
+              option: Licht
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 208 }}"
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.fernbedienung_modus
+            data:
+              option: Schloss
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 139 }}"
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.fernbedienung_modus
+            data:
+              option: Braumeister
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 28 }}"
+          - condition: state
+            entity_id: input_select.fernbedienung_modus
+            state: Licht
+        sequence:
+          - action: light.toggle
+            target:
+              entity_id: light.wohnzimmer

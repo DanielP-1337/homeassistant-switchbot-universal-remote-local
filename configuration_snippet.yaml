@@ -1,0 +1,5 @@
+keyboard_remote:
+  - device_name: 'SwitchBot_XXXX Keyboard'
+    type: 'key_down'
+  - device_name: 'SwitchBot_XXXX Consumer Control'
+    type: 'key_down'
