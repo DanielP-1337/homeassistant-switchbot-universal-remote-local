@@ -1,0 +1,120 @@
+alias: SwitchBot Universal Fernbedienung - Braumeister (Zustandsabhaengig)
+description: Mappt die 4 Navigationstasten der Fernbedienung abhaengig vom display_state_code auf braumeister_menu.navigate
+mode: parallel
+triggers:
+  - trigger: event
+    event_type: keyboard_remote_command_received
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.device_name.startswith('SwitchBot_XXXX') }}"
+  - condition: state
+    entity_id: input_select.fernbedienung_modus
+    state: Braumeister
+actions:
+  - choose:
+      # 1. ZURUECK / ESC (z. B. key_code 158)
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 158 }}"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_REZEPT_AUSWAHL] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: cancel_recipe_selection
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_TEMP_EDITOR] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: cancel_temperature
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_MANUELL] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: close_manual
+
+      # 2. RUNTER / MINUS (z. B. key_code 108)
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 108 }}"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_REZEPT_AUSWAHL] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: recipe_down
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_TEMP_EDITOR] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: temperature_down
+
+      # 3. HOCH / PLUS (z. B. key_code 103)
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 103 }}"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_REZEPT_AUSWAHL] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: recipe_up
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_TEMP_EDITOR] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: temperature_up
+
+      # 4. OK / BESTAETIGEN (z. B. key_code 28)
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 28 }}"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_HAUPTMENUE] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: open_recipe_selection
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_REZEPT_AUSWAHL] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: select_recipe
+              - conditions:
+                  - condition: template
+                    value_template: "{{ state_attr('sensor.braumeister_aktueller_schritt', 'display_state_code') | int in [CODE_TEMP_EDITOR] }}"
+                sequence:
+                  - action: braumeister_menu.navigate
+                    data:
+                      action: confirm_temperature
+
+      # 5. POWER-TASTE (z. B. key_code 116) -> Smart-Steckdose schalten
+      - conditions:
+          - condition: template
+            value_template: "{{ trigger.event.data.key_code == 116 }}"
+        sequence:
+          - action: switch.toggle
+            target:
+              entity_id: switch.braumeister_steckdose
