@@ -1,0 +1,137 @@
+blueprint:
+  name: SwitchBot Universal Remote – Braumeister
+  description: >-
+    A–D wählen den Modus. Im Modus Braumeister steuern ON und OFF die Steckdose.
+    Hoch, Runter, OK und Zurück bedienen das aktuelle Menü auf dem Braumeister.
+    Die Menütasten benötigen die Bridge und eine Freigabe für diese Automation
+    im Braumeister Menu Companion.
+  domain: automation
+  source_url: https://github.com/DanielP-1337/homeassistant-switchbot-universal-remote-local/blob/main/blueprints/automation/switchbot_braumeister.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    remote_name:
+      name: Name der Fernbedienung
+      description: >-
+        Übernimm device_name aus einem keyboard_remote_command_received-Ereignis.
+        Der Basisname (z. B. SwitchBot_ABCD) oder einer der beiden Namen mit
+        „ Keyboard“ bzw. „ Consumer Control“ genügt für beide Eingänge.
+      selector:
+        text: {}
+    mode_helper:
+      name: Modus-Helfer
+      description: Dropdown mit den Optionen Fire TV, Licht, Schlossmodus und Braumeister.
+      selector:
+        entity:
+          filter:
+            - domain: input_select
+    step_sensor:
+      name: Aktueller Schritt des Braumeisters
+      description: Sensor mit dem Attribut display_state_code.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    power_switch:
+      name: Steckdose des Braumeisters
+      selector:
+        entity:
+          filter:
+            - domain: switch
+    lock_option:
+      name: Name des Schlossmodus (Taste C)
+      description: Übernimm den genauen Text der Option im Modus-Helfer, z. B. Schloss.
+      default: Switch Lock Pro
+      selector:
+        text: {}
+
+mode: parallel
+triggers:
+  - trigger: event
+    event_type: keyboard_remote_command_received
+    event_data:
+      type: key_down
+variables:
+  configured_name: !input remote_name
+  remote_base: "{{ (configured_name | trim).removesuffix(' Consumer Control').removesuffix(' Keyboard') }}"
+  step_sensor: !input step_sensor
+  key_code: >-
+    {{ trigger.event.data.get('key_code') if trigger is defined and trigger.platform == 'event' else none }}
+  mode_by_key:
+    "168": Fire TV
+    "164": Licht
+    "208": !input lock_option
+    "139": Braumeister
+  menu_by_screen:
+    "101":
+      "353": open_recipe_selection
+    "2015":
+      "103": recipe_up
+      "108": recipe_down
+      "158": cancel_recipe_selection
+      "353": select_recipe
+    "4006":
+      "158": close_manual
+      "353": open_temperature_editor
+    "4007":
+      "103": temperature_up
+      "108": temperature_down
+      "158": cancel_temperature
+      "353": confirm_temperature
+
+conditions:
+  - alias: Nur Eingänge der gewählten Fernbedienung
+    condition: template
+    value_template: >-
+      {{ trigger is defined and trigger.platform == 'event' and remote_base != ''
+         and trigger.event.data.get('device_name') in
+           [remote_base, remote_base ~ ' Keyboard', remote_base ~ ' Consumer Control'] }}
+
+actions:
+  - choose:
+      - alias: Modus mit A, B, C oder D wählen
+        conditions: "{{ (key_code | string) in mode_by_key }}"
+        sequence:
+          - action: input_select.select_option
+            target:
+              entity_id: !input mode_helper
+            data:
+              option: "{{ mode_by_key[key_code | string] }}"
+      - alias: Braumeister bedienen
+        conditions:
+          - condition: state
+            entity_id: !input mode_helper
+            state: Braumeister
+        sequence:
+          - choose:
+              - alias: ON – ausgeschaltete Steckdose einschalten
+                conditions:
+                  - "{{ key_code == 116 }}"
+                  - condition: state
+                    entity_id: !input power_switch
+                    state: "off"
+                sequence:
+                  - action: switch.turn_on
+                    target:
+                      entity_id: !input power_switch
+              - alias: OFF – eingeschaltete Steckdose ausschalten
+                conditions:
+                  - "{{ key_code == 142 }}"
+                  - condition: state
+                    entity_id: !input power_switch
+                    state: "on"
+                sequence:
+                  - action: switch.turn_off
+                    target:
+                      entity_id: !input power_switch
+            default:
+              - variables:
+                  menu_action: >-
+                    {{ menu_by_screen.get(state_attr(step_sensor, 'display_state_code') | string, {})
+                       .get(key_code | string, '') }}
+              - condition: template
+                value_template: "{{ has_value(step_sensor) and menu_action != '' }}"
+              - action: braumeister_menu.navigate
+                data:
+                  action: "{{ menu_action }}"
+                response_variable: bm_result

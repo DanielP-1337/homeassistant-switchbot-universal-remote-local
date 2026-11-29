@@ -26,16 +26,37 @@ exit
 ```bash
 cat /proc/bus/input/devices
 ```
-Notiere die Namen `SwitchBot_XXXX Keyboard` und `SwitchBot_XXXX Consumer Control.
+Notiere die Namen `SwitchBot_XXXX Keyboard` und `SwitchBot_XXXX Consumer Control`.
 
 ## 4. Home Assistant konfigurieren
-1. Inhalt aus `configuration_snippet.yaml` in die `configuration.yaml` uebernehmen und `SwitchBot_XXXX` anpassen.
-2. Home Assistant neu starten (**Developer tools -> YAML -> Restart**).
-3. Unter **Developer tools -> Events** (`keyboard_remote_command_received`) die `key_code`-Werte auslesen.
+1. Richte unter **Einstellungen → Geräte & Dienste → Integration hinzufügen → Keyboard Remote** die Eingänge **Keyboard** und **Consumer Control** ein. Aktiviere für beide den Ereignistyp `key_down`. Auf Versionen mit YAML-Einrichtung verwende die [Beispielkonfiguration](configuration_snippet.yaml) mit deinen Gerätenamen und starte HA neu. [Keyboard Remote](https://www.home-assistant.io/integrations/keyboard_remote/)
+2. Öffne **Entwicklerwerkzeuge → Ereignisse** und lausche auf `keyboard_remote_command_received`. Drücke eine Taste. Du brauchst den Wert von `device_name` und kannst die Keycodes mit der Tabelle unten vergleichen.
 
-## 5. Multi-Modus-Steuerung
-1. Dropdown-Helfer `input_select.fernbedienung_modus` anlegen.
-2. Beispiel-Automation aus `automations/switchbot_remote.yaml` importieren und Entitaeten anpassen.
+## 5. Braumeister-Blueprint installieren
+
+[![Blueprint in Home Assistant importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDanielP-1337%2Fhomeassistant-switchbot-universal-remote-local%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fswitchbot_braumeister.yaml)
+
+1. Lege einen Dropdown-Helfer mit **Fire TV**, **Licht**, **Switch Lock Pro** und **Braumeister** an oder verwende deinen vorhandenen Helfer. Heißt die dritte Option bei dir **Schloss**, trage das im Blueprint bei Taste C ein.
+2. Importiere den [Blueprint](blueprints/automation/switchbot_braumeister.yaml) über den Button. Bei einer Neuinstallation wähle **Automation erstellen**, gib den Gerätenamen aus dem Ereignis ein und wähle Modus-Helfer, Schrittsensor mit dem Attribut `display_state_code` und Braumeister-Steckdose aus. Speichere die Automation. Für eine bestehende Braumeister-Automation folge dem Abschnitt zum Umstieg. Updates übernimmst du unter **Einstellungen → Automationen & Szenen → Blueprints → Erneut importieren**.
+3. Für die Menünavigation braucht die Bridge `control_enabled: true` und der Companion eine gezielte Freigabe für die gewählte Fernbedienung und Automation. Die Originalversion `v0.1.0-beta.24` verlangt hier einen Admin-Benutzer. Ein physischer Tastendruck besitzt in HA keine Benutzer-ID. Moduswahl und Steckdose funktionieren unabhängig vom Companion. [Companion und Berechtigungsprüfung](https://github.com/DanielP-1337/braumeister-menu-companion/blob/v0.1.0-beta.24/custom_components/braumeister_menu/__init__.py#L94-L98)
+
+**Umstieg von der bisherigen Automation.** Pro Tastendruck sollte genau eine Automation den Braumeister bedienen. Stelle den vorhandenen Eintrag in `automations.yaml` auf `use_blueprint` um und behalte dessen `id` und Alias. So bleibt eine an diese ID gebundene Companion-Freigabe zugeordnet. Wähle die Fernbedienung und den Modus-Helfer, für die deine Freigabe gilt. Befinden sich eigene Aktionen für Fire TV, Licht oder Schloss im selben Eintrag, übernimm sie vor der Umstellung in eine eigene Automation. Das [Multi-Modus-Beispiel](automations/switchbot_remote.yaml) enthält auch eine Lichtaktion.
+
+```yaml
+# Im vorhandenen Automationseintrag id und alias beibehalten.
+# triggers, conditions, actions und mode durch diesen Block ersetzen.
+use_blueprint:
+  path: DanielP-1337/switchbot_braumeister.yaml
+  input:
+    remote_name: SwitchBot_XXXX
+    mode_helper: input_select.fernbedienung_modus
+    step_sensor: sensor.braumeister_aktueller_schritt
+    power_switch: switch.braumeister_steckdose
+```
+
+Prüfe nach dem Speichern unter **Entwicklerwerkzeuge → YAML** die Konfiguration und lade **Automationen** neu.
+
+**Test am Gerät.** Starte im Hauptmenü (`101`) bei ausgeschalteter Pumpe und Heizung. Drücke **D** (`139`) und prüfe, dass der Helfer **Braumeister** anzeigt. Drücke einmal **OK** (`353`). Wenn das Gerät und der Schrittsensor die Rezeptauswahl (`2015`) zeigen, drücke **Zurück** (`158`). Das Hauptmenü (`101`) erscheint wieder. Der jeweilige HA-Trace enthält die angeforderte Menüaktion und die Bridge-Antwort in `bm_result.result`. [Menüwechsel der Bridge](https://github.com/omphteliba/ha-speidel-braumeister/pull/20)
 
 ### Tastenbelegung im Braumeister-Profil
 
@@ -57,5 +78,5 @@ Die Braumeister-Vorlage reagiert auf `key_down`. Bei einem erneuten Druck auf ON
 Fuer Geraete mit kontextabhaengigen Display-Tasten (wie den Speidel Braumeister ueber `braumeister_menu.navigate`) wertet die Automation zusaetzlich das Attribut `display_state_code` des Schritt-Sensors aus und ordnet die 4 Navigationstasten (Zurueck, Runter, Hoch, OK) je nach aktueller Menueseite dynamisch zu.
 
 - Ersetze in der Vorlage `SwitchBot_XXXX` und die Beispiel-Entitäten für Schrittsensor und Steckdose durch die Namen aus deinem System. [Braumeister-Automation](automations/braumeister_remote_example.yaml)
-- Für die Menünavigation müssen der Gerätestatus frisch, die Displayseite passend und Pumpe und Heizung aus sein. Die Originalversion `v0.1.0-beta.24` prüft auch für `braumeister_menu.navigate` den HA-Administrator. Für den Tastendruck aus einer Automation wird eine gezielte Berechtigungsfreigabe im Companion benötigt. [Berechtigungsprüfung im Companion](https://github.com/DanielP-1337/braumeister-menu-companion/blob/v0.1.0-beta.24/custom_components/braumeister_menu/__init__.py#L94-L98)
+- Für die Menünavigation müssen der Gerätestatus frisch, die Displayseite passend und Pumpe und Heizung aus sein.
 
