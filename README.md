@@ -37,9 +37,25 @@ Notiere die Namen `SwitchBot_XXXX Keyboard` und `SwitchBot_XXXX Consumer Control
 1. Dropdown-Helfer `input_select.fernbedienung_modus` anlegen.
 2. Beispiel-Automation aus `automations/switchbot_remote.yaml` importieren und Entitaeten anpassen.
 
+### Tastenbelegung im Braumeister-Profil
+
+![SwitchBot Universal Remote mit Braumeister-Beispielanzeige, vier Modustasten, getrennten Ein- und Ausschalttasten und den vier Tasten zur Menünavigation](docs/images/braumeister-tastenbelegung.png)
+
+Die Grafik zeigt ein Beispielprofil. A, B, C und D wählen von links nach rechts Fire TV, Licht, Switch Lock Pro und Braumeister. Der Name des Schloss-Modus muss zur Option im eigenen Dropdown passen. Die Displayanzeige in der Abbildung dient der Illustration.
+
+| Physische Taste | `key_code` im abgebildeten Profil | Aktion im Modus Braumeister |
+| --- | --- | --- |
+| ON | 116 | Bei Steckdosenstatus `off` einschalten |
+| OFF | 142 | Bei Steckdosenstatus `on` ausschalten |
+| Hoch / Runter | 103 / 108 | Rezept wechseln oder Temperatur ändern |
+| OK | 353 | Menü öffnen, Rezept auswählen oder Temperatur bestätigen |
+| Zurück | 158 | Menü verlassen oder Eingabe abbrechen |
+
+Die Braumeister-Vorlage reagiert auf `key_down`. Bei einem erneuten Druck auf ON oder OFF im bereits erreichten Zustand entfällt der Schaltaufruf. OFF wurde im abgebildeten Profil auf dem HID-Eingang `Consumer Control` gemessen. Prüfe die Codes bei abweichender Belegung in den HA-Ereignissen.
+
 ## 6. Zustandsabhaengige Steuerung (Beispiel: Speidel Braumeister)
 Fuer Geraete mit kontextabhaengigen Display-Tasten (wie den Speidel Braumeister ueber `braumeister_menu.navigate`) wertet die Automation zusaetzlich das Attribut `display_state_code` des Schritt-Sensors aus und ordnet die 4 Navigationstasten (Zurueck, Runter, Hoch, OK) je nach aktueller Menueseite dynamisch zu.
 
-- Siehe Vorlage: `automations/braumeister_remote_example.yaml`
-- Voraussetzungen fuer die Braumeister-Steuerung: frische Telemetriedaten, ausgeschaltete Aktoren (Pumpe/Heizung) sowie Administrator-Kontext bei manueller Aktor-Steuerung (`braumeister_menu.set_actuator`).
+- Ersetze in der Vorlage `SwitchBot_XXXX` und die Beispiel-Entitäten für Schrittsensor und Steckdose durch die Namen aus deinem System. [Braumeister-Automation](automations/braumeister_remote_example.yaml)
+- Für die Menünavigation müssen der Gerätestatus frisch, die Displayseite passend und Pumpe und Heizung aus sein. Die Originalversion `v0.1.0-beta.24` prüft auch für `braumeister_menu.navigate` den HA-Administrator. Für den Tastendruck aus einer Automation wird eine gezielte Berechtigungsfreigabe im Companion benötigt. [Berechtigungsprüfung im Companion](https://github.com/DanielP-1337/braumeister-menu-companion/blob/v0.1.0-beta.24/custom_components/braumeister_menu/__init__.py#L94-L98)
 
