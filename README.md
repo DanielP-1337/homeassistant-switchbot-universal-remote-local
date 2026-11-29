@@ -38,7 +38,7 @@ Notiere die Namen `SwitchBot_XXXX Keyboard` und `SwitchBot_XXXX Consumer Control
 
 1. Lege einen Dropdown-Helfer mit **Fire TV**, **Licht**, **Switch Lock Pro** und **Braumeister** an oder verwende deinen vorhandenen Helfer. Heißt die dritte Option bei dir **Schloss**, trage das im Blueprint bei Taste C ein.
 2. Importiere den [Blueprint](blueprints/automation/switchbot_braumeister.yaml) über den Button. Bei einer Neuinstallation wähle **Automation erstellen**, gib den Gerätenamen aus dem Ereignis ein und wähle Modus-Helfer, Schrittsensor mit dem Attribut `display_state_code` und Braumeister-Steckdose aus. Speichere die Automation. Für eine bestehende Braumeister-Automation folge dem Abschnitt zum Umstieg. Updates übernimmst du unter **Einstellungen → Automationen & Szenen → Blueprints → Erneut importieren**.
-3. Für die Menünavigation braucht die Bridge `control_enabled: true` und der Companion eine gezielte Freigabe für die gewählte Fernbedienung und Automation. Die Originalversion `v0.1.0-beta.24` verlangt hier einen Admin-Benutzer. Ein physischer Tastendruck besitzt in HA keine Benutzer-ID. Moduswahl und Steckdose funktionieren unabhängig vom Companion. [Companion und Berechtigungsprüfung](https://github.com/DanielP-1337/braumeister-menu-companion/blob/v0.1.0-beta.24/custom_components/braumeister_menu/__init__.py#L94-L98)
+3. Installiere für die Braumeister-Menütasten den Companion `v0.1.0-beta.25` über HACS. Trage im vorhandenen Abschnitt `braumeister_menu` der `configuration.yaml` die `id` deiner Automation als `switchbot_automation_id` in Anführungszeichen ein. Prüfe die Konfiguration und starte Home Assistant Core neu. Die Bridge benötigt `control_enabled`. Für Fortsetzen und verzögerten Start prüft sie zusätzlich `program_control_enabled` und `allow_remote_heating`. [Companion für HACS](https://github.com/DanielP-1337/braumeister-menu-companion/releases/tag/v0.1.0-beta.25)
 
 **Umstieg von der bisherigen Automation.** Pro Tastendruck sollte genau eine Automation den Braumeister bedienen. Stelle den vorhandenen Eintrag in `automations.yaml` auf `use_blueprint` um und behalte dessen `id` und Alias. So bleibt eine an diese ID gebundene Companion-Freigabe zugeordnet. Wähle die Fernbedienung und den Modus-Helfer, für die deine Freigabe gilt. Befinden sich eigene Aktionen für Fire TV, Licht oder Schloss im selben Eintrag, übernimm sie vor der Umstellung in eine eigene Automation. Das [Multi-Modus-Beispiel](automations/switchbot_remote.yaml) enthält auch eine Lichtaktion.
 
@@ -57,6 +57,20 @@ use_blueprint:
 Prüfe nach dem Speichern unter **Entwicklerwerkzeuge → YAML** die Konfiguration und lade **Automationen** neu.
 
 **Test am Gerät.** Starte im Hauptmenü (`101`) bei ausgeschalteter Pumpe und Heizung. Drücke **D** (`139`) und prüfe, dass der Helfer **Braumeister** anzeigt. Drücke einmal **OK** (`353`). Wenn das Gerät und der Schrittsensor die Rezeptauswahl (`2015`) zeigen, drücke **Zurück** (`158`). Das Hauptmenü (`101`) erscheint wieder. Der jeweilige HA-Trace enthält die angeforderte Menüaktion und die Bridge-Antwort in `bm_result.result`. [Menüwechsel der Bridge](https://github.com/omphteliba/ha-speidel-braumeister/pull/20)
+
+### Geführter Brauablauf
+
+Der Blueprint benötigt dafür die Companion-Aktion `braumeister_menu.guided_program_key` und einen Schrittsensor mit `display_state_code` und `display_editor_flags`. Die Companion-Freigabe ist an die konfigurierte Automations-ID, die Fernbedienung `SwitchBot_4960` und den Helfer `input_select.fernbedienung_modus` gebunden.
+
+| Anzeige am Kessel | Taste | Wirkung |
+| --- | --- | --- |
+| Wasser eingefüllt? | OK | Füllstand bestätigen und Pumpenentlüftung starten |
+| Laufende Phase mit Pause-Funktion | Zurück | Pause anfordern und die Pausenanzeige abwarten |
+| Pausenanzeige mit Fortsetzen | 2× OK | Brauablauf fortsetzen |
+| Pausenanzeige mit Abbruch | 2× Zurück | Brauablauf endgültig abbrechen |
+| Hopfenkochen starten? | 2× OK | Kochstart bestätigen |
+
+Für **2×** die Taste zweimal einzeln mit etwa einer Sekunde Abstand drücken. Welche Aktionen verfügbar sind, richtet sich nach der Brauphase und den von der Bridge unterstützten Übergängen.
 
 ### Tastenbelegung im Braumeister-Profil
 
