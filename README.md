@@ -58,6 +58,20 @@ Prüfe nach dem Speichern unter **Entwicklerwerkzeuge → YAML** die Konfigurati
 
 **Test am Gerät.** Starte im Hauptmenü (`101`) bei ausgeschalteter Pumpe und Heizung. Drücke **D** (`139`) und prüfe, dass der Helfer **Braumeister** anzeigt. Drücke einmal **OK** (`353`). Wenn das Gerät und der Schrittsensor die Rezeptauswahl (`2015`) zeigen, drücke **Zurück** (`158`). Das Hauptmenü (`101`) erscheint wieder. Der jeweilige HA-Trace enthält die angeforderte Menüaktion und die Bridge-Antwort in `bm_result.result`. [Menüwechsel der Bridge](https://github.com/omphteliba/ha-speidel-braumeister/pull/20)
 
+### Geführter Brauablauf
+
+Der Blueprint benötigt dafür die Companion-Aktion `braumeister_menu.guided_program_key` und einen Schrittsensor mit `display_state_code` und `display_editor_flags`. Die Companion-Freigabe ist an die konfigurierte Automations-ID, die Fernbedienung `SwitchBot_4960` und den Helfer `input_select.fernbedienung_modus` gebunden.
+
+| Anzeige am Kessel | Taste | Wirkung |
+| --- | --- | --- |
+| Wasser eingefüllt? | OK | Füllstand bestätigen und Pumpenentlüftung starten |
+| Laufende Phase mit Pause-Funktion | Zurück | Pause anfordern und die Pausenanzeige abwarten |
+| Pausenanzeige mit Fortsetzen | 2× OK | Brauablauf fortsetzen |
+| Pausenanzeige mit Abbruch | 2× Zurück | Brauablauf endgültig abbrechen |
+| Hopfenkochen starten? | 2× OK | Kochstart bestätigen |
+
+Für **2×** die Taste zweimal einzeln mit etwa einer Sekunde Abstand drücken. Welche Aktionen verfügbar sind, richtet sich nach der Brauphase und den von der Bridge unterstützten Übergängen.
+
 ### Tastenbelegung im Braumeister-Profil
 
 ![SwitchBot Universal Remote mit Braumeister-Beispielanzeige, vier Modustasten, getrennten Ein- und Ausschalttasten und den vier Tasten zur Menünavigation](docs/images/braumeister-tastenbelegung.png)

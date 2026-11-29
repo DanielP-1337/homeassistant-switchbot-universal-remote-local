@@ -3,6 +3,12 @@ blueprint:
   description: >-
     A–D wählen den Modus. Im Modus Braumeister steuern ON und OFF die Steckdose.
     Hoch, Runter, OK und Zurück bedienen das aktuelle Menü auf dem Braumeister.
+    Steht „Wasser eingefüllt?“ auf dem Braumeister, bestätigt ein neuer Druck auf
+    OK den Füllstand und startet die Pumpenentlüftung. Die Heizung kann folgen.
+    Im Brauablauf pausiert Zurück. Im Pausendialog bestätigt zweimal OK das
+    Fortsetzen, zweimal Zurück den endgültigen Abbruch. Kochstart und weitere
+    Bestätigungsdialoge erfordern ebenfalls zweimal dieselbe Taste mit kurzem
+    Abstand innerhalb von acht Sekunden. Die Startvorwahl änderst du mit Hoch und Runter.
     Die Menütasten benötigen die Bridge und eine Freigabe für diese Automation
     im Braumeister Menu Companion.
   domain: automation
@@ -55,6 +61,11 @@ variables:
   configured_name: !input remote_name
   remote_base: "{{ (configured_name | trim).removesuffix(' Consumer Control').removesuffix(' Keyboard') }}"
   step_sensor: !input step_sensor
+  guided_display: >-
+    {% set page = state_attr(step_sensor, 'display_state_code') | int(0) %}
+    {% set flags = state_attr(step_sensor, 'display_editor_flags') %}
+    {{ (page ~ ':' ~ flags) if 2000 <= page < 4000 and page != 2015
+       and flags is string and flags is match('^[0-9A-Z]{3}$') else '' }}
   key_code: >-
     {{ trigger.event.data.get('key_code') if trigger is defined and trigger.platform == 'event' else none }}
   mode_by_key:
@@ -124,6 +135,22 @@ actions:
                   - action: switch.turn_off
                     target:
                       entity_id: !input power_switch
+              - alias: Geführten Brauschritt bedienen
+                conditions:
+                  - >-
+                    {{ key_code in [103, 108, 158, 353] and has_value(step_sensor)
+                       and guided_display != '' }}
+                  - condition: not
+                    conditions:
+                      - condition: state
+                        entity_id: !input power_switch
+                        state: "off"
+                sequence:
+                  - action: braumeister_menu.guided_program_key
+                    data:
+                      step_sensor: !input step_sensor
+                      expected_display: "{{ guided_display }}"
+                    response_variable: bm_result
             default:
               - variables:
                   menu_action: >-
