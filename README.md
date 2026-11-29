@@ -94,3 +94,108 @@ Fuer Geraete mit kontextabhaengigen Display-Tasten (wie den Speidel Braumeister 
 - Ersetze in der Vorlage `SwitchBot_XXXX` und die Beispiel-Entitäten für Schrittsensor und Steckdose durch die Namen aus deinem System. [Braumeister-Automation](automations/braumeister_remote_example.yaml)
 - Für die Menünavigation müssen der Gerätestatus frisch, die Displayseite passend und Pumpe und Heizung aus sein.
 
+## 7. Ausblick: Custom Display Firmware & Home Assistant Add-on
+
+> **Experimentelle Roadmap:** Die bestehende lokale HID-Steuerung bleibt unverändert nutzbar. Custom-Firmware und Add-on sind noch nicht veröffentlicht.
+
+Ziel ist eine eigene Display-/DSP-Firmware mit individuellen Icons, Menüs und Geräteprofilen sowie perspektivisch bidirektionaler Live-Telemetrie aus Home Assistant. Die originale ARM-Firmware soll zunächst erhalten bleiben.
+
+### Inspiration und Zusammenarbeit
+
+Das unabhängige Projekt **Almost Universal** demonstriert laut Entwickler eigene Display-Menüs und lokale HA-Steuerung mittels modifizierter DSP-Firmware. Der drahtlose Firmware-Transfer und die Recovery-Funktion sollen untersucht werden. Eine Zusammenarbeit wird angestrebt, ist jedoch noch nicht vereinbart.
+
+- [Almost Universal – Reddit](https://www.reddit.com/r/TrySwitchBot/s/ChKCeHS7XC)
+- [Almost Universal – Part 2](https://www.reddit.com/r/TrySwitchBot/comments/1y1n331/making_that_stupid_universal_remote_actually/)
+- [Offizielle SwitchBot Firmware Recovery](https://support.switch-bot.com/hc/en-us/articles/25438735905943-How-to-Recover-the-Firmware-of-SwitchBot-Universal-Remote)
+
+Der direkte GitHub-Link zu Almost Universal ist noch zu verifizieren. Vor Übernahme fremder Quellen und Ressourcen werden Lizenz und Herkunft geprüft. Dieses Vorhaben ist unabhängig von SwitchBot und Almost Universal.
+
+### Zielarchitektur
+
+```mermaid
+flowchart TD
+    subgraph Remote["SwitchBot Universal Remote"]
+        ARM["Original ARM Firmware<br/>Bluetooth und Recovery"]
+        DSP["Geplante Custom DSP Firmware<br/>Display, Icons und Menüs"]
+        ARM --- DSP
+    end
+    subgraph Pi["Raspberry Pi 5 · Home Assistant OS"]
+        BT["BlueZ / integriertes Bluetooth"]
+        HID["Keyboard Remote · bestehend"]
+        Manager["SwitchBot Remote Manager<br/>geplantes HA Add-on"]
+        HA["Home Assistant<br/>Automationen und Entitäten"]
+        BT --> HID --> HA
+        BT --- Manager
+        HA -. "Geplante Telemetrie" .-> Manager
+    end
+    ARM -->|Bluetooth Classic HID| BT
+    Manager -. "OTA / Statuskanal zu validieren" .-> ARM
+    HA --> TV["Fire TV"]
+    HA --> Light["Licht"]
+    HA --> Lock["Switch Lock Pro"]
+    HA --> Companion["Braumeister Menu Companion"]
+    Companion --> Bridge["Braumeister Bridge"]
+    Bridge --> Brew["Speidel Braumeister"]
+```
+
+HID-Kompatibilität mit der neuen Firmware, OTA-Transport und gemeinsame Adapter-Nutzung unter HAOS sind noch zu validieren.
+
+### Display-Konzept: Braumeister Live View
+
+```mermaid
+flowchart TD
+    subgraph Display["Display-Mockup · Beispieldaten"]
+        Header["BRAUMEISTER 20L PLUS"]
+        Temp["63.2 °C · Soll 63.0 °C"]
+        Step["Maischen · Restzeit 18:42"]
+        Status["Pumpe: AN · Heizung: AN"]
+        Header --- Temp --- Step --- Status
+        Status --- Modes["A: TV · B: Licht · C: Schloss · D: Brew"]
+    end
+    subgraph Keys["Physische Navigation"]
+        Up["▲ Hoch"] --- OK["OK"] --- Down["▼ Runter"]
+        Back["Zurück"]
+    end
+    Keys --> Display
+```
+
+Die Werte sind illustrative Beispieldaten. Geplant sind frei konfigurierbare Profile, statische Menüs und später Live-Telemetrie. Veraltete Daten und Verbindungsverluste müssen eindeutig erkennbar sein. Bestehende Sicherheitsprüfungen und Bestätigungen des Braumeister Menu Companion bleiben unverändert.
+
+### Geplantes HA Add-on: SwitchBot Remote Manager
+
+Das Add-on soll zunächst auf Raspberry Pi 5 / HAOS (aarch64) laufen. Python und BlueZ sind Kandidaten; Bleak wird geprüft, sofern der OTA-Transport BLE verwendet. Ein zusätzlicher Dongle ist zunächst nicht vorgesehen. Veröffentlichung über ein separates HA-Add-on-Repository (Arbeitstitel `ha-switchbot-remote-manager`), nicht über HACS.
+
+```mermaid
+flowchart TD
+    UI["Remote Manager · geplantes Webinterface"]
+    UI --> Scan["Geräte suchen und identifizieren"]
+    UI --> Inspect["Firmware und Hardware prüfen"]
+    UI --> Resources["Icons und Menüprofile verwalten"]
+    UI --> Update["Firmware installieren / Original wiederherstellen"]
+    UI --> Logs["Diagnose und Fortschritt"]
+    Update --> Check{"Kompatibilität, Integrität und Recovery geprüft?"}
+    Check -->|Nein| Abort["Kein Schreibzugriff"]
+    Check -->|Ja| Confirm["Explizite Benutzerbestätigung"]
+    Confirm --> OTA["Exklusiver OTA-Vorgang"]
+    OTA --> Verify["Neustart und Funktionsprüfung"]
+    Verify -->|Fehler| Recovery["Dokumentierter Recovery-Pfad"]
+```
+
+Firmware-Backup nur bei verifiziertem Auslesepfad; andernfalls rechtmäßig verfügbare passende Original-Images und Recovery-Anleitungen verwenden. Keine automatischen Updates und kein Flashen im laufenden Braubetrieb. Hardware-Revision, Version, Herkunft und Integrität der Firmware müssen geprüft werden.
+
+### Entwicklungs-Roadmap
+
+| Phase | Ziel | Status |
+| --- | --- | --- |
+| 0010 | Almost Universal, Lizenz, Firmware-Architektur und OTA-Protokoll untersuchen | Geplant |
+| 0020 | Read-only Bluetooth-Scanner auf Raspberry Pi 5; Adapterzugriff unter HAOS prüfen | Geplant |
+| 0030 | Geräteidentifikation, Hardware-Revision und Firmware-Version erfassen | Geplant |
+| 0040 | Firmware-Format, Integrität und Recovery auf separatem Testgerät validieren | Geplant |
+| 0050 | Python OTA-Uploader mit expliziter Freigabe und Funktionsprüfung | Geplant |
+| 0060 | HA Add-on mit minimalen Berechtigungen und reproduzierbarem Build | Geplant |
+| 0070 | Lokales Webinterface, Diagnose und dokumentierte Beta-Veröffentlichung | Geplant |
+| 0080 | Eigene DSP-Display-Ressourcen und Menüprofile entwickeln | Geplant |
+| 0090 | Bidirektionalen Transport für HA-Zustände untersuchen | Geplant |
+| 0100 | Live-Telemetrie, Menüeditor und generische Geräteprofile | Geplant |
+
+**ULTRA KISS:** Erst Read-only, dann verifizierter Recovery-Pfad, anschließend OTA und Add-on. Eine zweite Fernbedienung dient als Entwicklungsgerät; die produktive HID-Fernbedienung bleibt unverändert. Veröffentlichung erst nach reproduzierbaren Tests, dokumentierter Wiederherstellung und HID-Regressionstests.
